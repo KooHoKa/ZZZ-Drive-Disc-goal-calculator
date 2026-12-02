@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZZZ 디스크 목표치 계산기 Beta</title>
+<style>
+:root{--bg:#10131a;--panel:#1b202b;--panel2:#242b38;--line:#343e50;--txt:#edf1f7;--muted:#aab4c4;--accent:#8ee3cf;--accent2:#f4c96b;--bad:#ff8f8f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 system-ui,-apple-system,"Malgun Gothic",sans-serif}
+header{padding:24px max(18px,calc((100% - 1180px)/2));background:linear-gradient(120deg,#202b3a,#18202a);border-bottom:1px solid var(--line)}
+h1{margin:0 0 5px;font-size:24px}h2{font-size:17px;margin:0 0 14px}h3{font-size:15px;margin:0 0 10px}
+p{margin:5px 0;color:var(--muted)}main{max-width:1180px;margin:22px auto;padding:0 16px 50px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:17px;margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+label{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}
+input,select,button{font:inherit;color:var(--txt)}input,select{width:100%;background:#111722;border:1px solid var(--line);border-radius:7px;padding:8px}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
+button.primary{background:var(--accent);color:#14221f;border:0;font-weight:700}
+button.danger{color:var(--bad)}button:hover{filter:brightness(1.12)}
+.row{display:flex;gap:8px;align-items:end;flex-wrap:wrap}.row>*{flex:1}
+.goalrow,.disc{background:#151b25;border:1px solid var(--line);padding:12px;border-radius:9px;margin:8px 0}
+.goalrow{display:grid;grid-template-columns:1.4fr 1fr 1fr auto;gap:8px;align-items:end}
+.slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.slot{border:1px solid var(--line);border-radius:10px;padding:12px;background:#171d27}
+.slothead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.discgrid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.small{font-size:11px;color:var(--muted)}.tag{display:inline-block;border:1px solid var(--line);padding:2px 7px;border-radius:20px;color:var(--accent);font-size:11px}
+#results{overflow:auto}.result{border:1px solid var(--line);border-radius:10px;padding:13px;margin:9px 0;background:#151b25}
+.statline{display:flex;gap:12px;flex-wrap:wrap}.statline span{color:var(--muted)}.statline b{color:var(--txt)}
+table{width:100%;border-collapse:collapse;margin-top:8px}td,th{text-align:left;padding:7px;border-bottom:1px solid var(--line);font-size:12px}
+.note{border-left:3px solid var(--accent2);padding:8px 11px;background:#26251f;border-radius:4px;color:#e9dfc5;margin-top:10px}
+@media(max-width:560px){.goalrow{grid-template-columns:1fr 1fr}.goalrow>:first-child{grid-column:span 2}}
+</style>
+</head>
+<body>
+<header><h1>ZZZ 디스크 목표치 계산기 <span class="tag">BETA 0.1</span></h1><p>보유 디스크 후보를 등록하고, 목표 스탯과 세트 조건을 만족하는 추천 조합을 탐색합니다.</p></header>
+<main>
+<section class="panel">
+<h2>1. 캐릭터 기본 스탯</h2><p>디스크 장착 전 현재 스탯을 입력하세요. 목표치 계산은 입력한 값에 후보 디스크의 스탯을 더하는 방식입니다.</p>
+<div class="grid" id="baseStats"></div>
+</section>
+<section class="panel">
+<div class="row"><div><h2>2. 목표 스탯 및 우선순위</h2><p>여러 스탯을 등록할 수 있습니다. 우선순위가 높을수록 목표치 오차에 더 큰 가중치를 둡니다.</p></div><button id="addGoal">+ 목표 스탯 추가</button></div>
+<div id="goals"></div>
+</section>
+<section class="panel">
+<h2>3. 디스크 후보 등록</h2>
+<p>디스크 번호와 종류(세트)는 후보마다 고정됩니다. 1~3번 주옵션은 HP/공격력/방어력 고정이며, 4~6번은 게임에서 획득한 주옵션을 선택하세요. 보유 후보를 각 슬롯에 추가하세요.</p>
+<div class="note">세트 제약: 최종 6개는 반드시 서로 다른 세트의 4세트 + 2세트 구성이어야 합니다. 3+3, 2+2+2, 6개 동일 세트는 제외합니다.</div>
+<div class="slots" id="slots"></div>
+</section>
+<section class="panel">
+<div class="row"><div><h2>4. 추천 조합 계산</h2><p>후보가 많으면 조합 수에 따라 계산 시간이 길어질 수 있습니다.</p></div><div style="flex:0 0 180px"><label>추천 결과 개수</label><select id="topN"><option>5</option><option selected>10</option><option>20</option><option>50</option></select></div><button class="primary" id="calculate">최적 조합 계산</button></div>
+<div id="status" class="small" style="margin-top:10px"></div><div id="results"></div>
+</section>
+<section class="panel"><h2>베타 버전 안내</h2><p>현재는 후보별 스탯 기여량을 직접 입력하는 방식입니다. 세트 효과 자체의 전투 효과나 조건부 버프는 자동 계산하지 않습니다. 디스크 번호/세트는 변경하지 않으며, 주옵션과 부옵션의 실제 수치를 합산합니다.</p><p>입력 데이터는 이 브라우저 안에서만 처리됩니다. 페이지를 새로고침하면 초기화되므로 JSON 내보내기/가져오기는 다음 버전에서 추가할 예정입니다.</p></section>
+</main>
+<script>
+const stats=[
+ ['hp','HP'],['atk','공격력'],['def','방어력'],['hpPct','HP%'],['atkPct','공격력%'],['defPct','방어력%'],
+ ['critRate','치명타 확률%'],['critDmg','치명타 피해%'],['pen','관통 수치'],['penRatio','관통률%'],
+ ['ap','이상 마스터리'],['am','이상 장악력'],['impact','충격력'],['energy','에너지 자동 회복%'],
+ ['phys','물리 피해%'],['fire','불 피해%'],['ice','얼음 피해%'],['elec','전기 피해%'],['ether','에테르 피해%'],['wind','바람 피해%']
+];
+const mainOptions={
+ 1:['HP'],2:['공격력'],3:['방어력'],
+ 4:['HP%','공격력%','방어력%','치명타 확률%','치명타 피해%','이상 마스터리'],
+ 5:['HP%','공격력%','방어력%','관통률%','물리 피해%','불 피해%','얼음 피해%','전기 피해%','에테르 피해%','바람 피해%'],
+ 6:['HP%','공격력%','방어력%','이상 장악력','에너지 자동 회복%','충격력']
+};
+const statKeys=stats.map(x=>x[0]), statNames=Object.fromEntries(stats);
+let goals=[], discs=Array.from({length:6},()=>[]);
+const fmt=(n)=>Number(n||0);
+function renderBase(){baseStats.innerHTML=stats.map(([k,n])=>`<div><label>${n}</label><input type="number" step="any" id="base_${k}" value="0"></div>`).join('')}
+function renderGoals(){
+ goalsDiv=document.getElementById('goals');
+ goalsDiv.innerHTML=goals.map((g,i)=>`<div class="goalrow">
+ <div><label>목표 스탯</label><select data-g="${i}" data-f="stat">${stats.map(([k,n])=>`<option value="${k}" ${g.stat===k?'selected':''}>${n}</option>`).join('')}</select></div>
+ <div><label>목표 수치</label><input type="number" step="any" data-g="${i}" data-f="target" value="${g.target}"></div>
+ <div><label>우선순위 (1~5)</label><select data-g="${i}" data-f="priority">${[1,2,3,4,5].map(n=>`<option ${g.priority===n?'selected':''}>${n}</option>`).join('')}</select></div>
+ <button class="danger" data-remove-goal="${i}">삭제</button></div>`).join('')||'<p>목표 스탯을 하나 이상 추가하세요.</p>';
+ goalsDiv.querySelectorAll('[data-g]').forEach(el=>el.onchange=()=>{goals[+el.dataset.g][el.dataset.f]=el.dataset.f==='target'?fmt(el.value):el.dataset.f==='priority'?+el.value:el.value});
+ goalsDiv.querySelectorAll('[data-remove-goal]').forEach(b=>b.onclick=()=>{goals.splice(+b.dataset.removeGoal,1);renderGoals()});
+}
+function renderSlots(){
+ const root=document.getElementById('slots');
+ root.innerHTML=discs.map((arr,idx)=>`<div class="slot"><div class="slothead"><h3>${idx+1}번 디스크 <span class="tag">${idx<3?'주옵션 고정':'주옵션 선택'}</span></h3><button data-add="${idx}">+ 후보 추가</button></div>
+ ${arr.map((d,j)=>`<div class="disc"><div class="row"><b>후보 ${j+1}</b><button class="danger" data-del="${idx},${j}" style="flex:0 0 auto">삭제</button></div>
+ <div class="discgrid">
+ <div><label>디스크 세트명</label><input data-d="${idx},${j}" data-f="set" value="${esc(d.set)}" placeholder="예: 딱따구리 일렉트로"></div>
+ <div><label>주옵션</label><select data-d="${idx},${j}" data-f="main">${mainOptions[idx+1].map(m=>`<option ${d.main===m?'selected':''}>${m}</option>`).join('')}</select></div>
+ </div><div class="small" style="margin:7px 0">이 후보의 최종 스탯 기여량 입력 (주옵션 + 부옵션 합계)</div>
+ <div class="discgrid">${stats.map(([k,n])=>`<div><label>${n}</label><input type="number" step="any" data-d="${idx},${j}" data-stat="${k}" value="${d.values[k]||0}"></div>`).join('')}</div>
+ </div>`).join('')||'<p>등록된 후보가 없습니다.</p>'}</div>`).join('');
+ root.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const s=+b.dataset.add;discs[s].push({set:'',main:mainOptions[s+1][0],values:{}});renderSlots()});
+ root.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{let [s,j]=b.dataset.del.split(',').map(Number);discs[s].splice(j,1);renderSlots()});
+ root.querySelectorAll('[data-d]').forEach(el=>el.onchange=()=>{let [s,j]=el.dataset.d.split(',').map(Number),d=discs[s][j];if(el.dataset.f)d[el.dataset.f]=el.value;else d.values[el.dataset.stat]=fmt(el.value)});
+}
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function baseValues(){return Object.fromEntries(stats.map(([k])=>[k,fmt(document.getElementById('base_'+k).value)]))}
+function calculate(){
+ const status=document.getElementById('status'),out=document.getElementById('results');out.innerHTML='';
+ if(!goals.length){status.textContent='목표 스탯을 하나 이상 등록하세요.';return}
+ if(discs.some(a=>!a.length)){status.textContent='1번부터 6번까지 각 슬롯에 후보를 최소 1개씩 등록하세요.';return}
+ if(discs.flat().some(d=>!d.set.trim())){status.textContent='모든 후보의 세트명을 입력하세요.';return}
+ const total=discs.reduce((a,x)=>a*x.length,1);
+ status.textContent=`총 ${total.toLocaleString()}개 조합을 탐색합니다...`;
+ const base=baseValues(),best=[],limit=+document.getElementById('topN').value;
+ let examined=0,valid=0,combo=Array(6);
+ function scoreCombo(){
+  examined++;const counts={};combo.forEach(d=>counts[d.set]=(counts[d.set]||0)+1);
+  const vals=Object.fromEntries(statKeys.map(k=>[k,base[k]+combo.reduce((s,d)=>s+(+d.values[k]||0),0)]));
+  const sizes=Object.values(counts).sort((a,b)=>b-a);
+  if(!(sizes.length===2&&sizes[0]===4&&sizes[1]===2))return;
+  valid++;
+  let score=0;goals.forEach(g=>{const scale=Math.max(Math.abs(g.target),1);score+=(Math.abs(vals[g.stat]-g.target)/scale)*g.priority});
+  const item={score,vals,combo:[...combo]};let at=best.findIndex(x=>x.score>score);if(at<0)at=best.length;best.splice(at,0,item);if(best.length>limit)best.pop();
+ }
+ function walk(slot){if(slot===6){scoreCombo();return}for(const d of discs[slot]){combo[slot]=d;walk(slot+1)}}
+ walk(0);
+ status.textContent=`탐색 완료: ${examined.toLocaleString()}개 조합 중 4+2 조건 충족 ${valid.toLocaleString()}개`;
+ if(!best.length){out.innerHTML='<p>조건에 맞는 조합이 없습니다. 각 후보의 세트 분포를 확인하세요. (서로 다른 세트가 정확히 4개와 2개여야 합니다.)</p>';return}
+ out.innerHTML=best.map((r,i)=>`<div class="result"><div class="row"><b>#${i+1} 추천 조합</b><span class="tag">오차 점수 ${r.score.toFixed(4)} · 낮을수록 좋음</span></div>
+ <div class="statline">${goals.map(g=>`<span>${statNames[g.stat]} <b>${r.vals[g.stat].toFixed(2)}</b> / 목표 ${fmt(g.target)}</span>`).join('')}</div>
+ <table><thead><tr><th>슬롯</th><th>세트</th><th>주옵션</th></tr></thead><tbody>${r.combo.map((d,j)=>`<tr><td>${j+1}번</td><td>${esc(d.set)}</td><td>${esc(d.main)}</td></tr>`).join('')}</tbody></table>
+ <details><summary>전체 스탯 결과 보기</summary><div class="statline" style="margin-top:8px">${stats.map(([k,n])=>`<span>${n}: <b>${r.vals[k].toFixed(2)}</b></span>`).join('')}</div></details></div>`).join('');
+}
+document.getElementById('baseStats').id='baseStats';
+document.getElementById('addGoal').onclick=()=>{goals.push({stat:'critRate',target:0,priority:5});renderGoals()};
+document.getElementById('calculate').onclick=calculate;
+renderBase();goals=[{stat:'critRate',target:80,priority:5},{stat:'critDmg',target:160,priority:4}];renderGoals();renderSlots();
+</script>
+</body></html>

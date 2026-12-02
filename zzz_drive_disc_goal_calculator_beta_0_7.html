@@ -1,0 +1,1341 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZZZ 디스크 목표치 계산기 BETA 0.7</title>
+<style>
+:root{
+  --bg:#0e1117;--panel:#181d27;--panel2:#222938;--card:#131720;--line:#2e3748;
+  --txt:#eef2f8;--muted:#9aa5b8;--accent:#7ee0cb;--accent2:#f5c869;--bad:#ff8787;--ok:#7ce39c;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 system-ui,-apple-system,"Malgun Gothic",sans-serif}
+header{padding:22px max(18px,calc((100% - 1220px)/2));background:linear-gradient(125deg,#1d2736,#141a24);border-bottom:1px solid var(--line)}
+.head-flex{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{margin:0 0 4px;font-size:23px;display:flex;align-items:center;gap:8px}
+h2{font-size:17px;margin:0 0 6px}
+h3{font-size:14px;margin:0}
+p{margin:4px 0;color:var(--muted)}
+main{max-width:1220px;margin:20px auto;padding:0 16px 60px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+.panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px}
+label{display:block;color:var(--muted);font-size:11.5px;margin-bottom:4px}
+input,select,button{font:inherit;color:var(--txt)}
+input,select{width:100%;background:#0f141d;border:1px solid var(--line);border-radius:7px;padding:7px 9px;transition:border-color .15s}
+input:focus,select:focus{outline:none;border-color:var(--accent)}
+input:disabled,select:disabled{opacity:.42;cursor:not-allowed;background:#0b0e14}
+input[readonly]{background:#141a24;color:var(--accent2);font-weight:600;border-color:#3a4356}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;white-space:nowrap}
+button:hover{filter:brightness(1.13)}
+button.primary{background:var(--accent);color:#0f211d;border:0;font-weight:700;padding:9px 18px}
+button.danger{color:var(--bad);border-color:rgba(255,135,135,.3)}
+button.sm{padding:4px 9px;font-size:12px}
+.btn-group{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+
+/* Stat toggle cards */
+.stat-card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;transition:opacity .15s,border-color .15s}
+.stat-card.inactive{opacity:.48;border-style:dashed}
+.stat-card-top{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px}
+.stat-name{font-size:12.5px;font-weight:600;color:var(--txt)}
+
+/* Toggle switch */
+.switch{position:relative;display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none;font-size:12px;color:var(--muted)}
+.switch input{position:absolute;opacity:0;width:0;height:0}
+.slider{width:34px;height:18px;background:#2b3446;border-radius:99px;position:relative;transition:.2s;flex-shrink:0}
+.slider::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#cfd7e6;transition:.2s}
+.switch input:checked + .slider{background:var(--accent)}
+.switch input:checked + .slider::after{transform:translateX(16px);background:#0f211d}
+
+/* W-Engine Box */
+.wengine-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sub-box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:13px}
+.sub-box h3{color:var(--accent2);margin-bottom:4px;font-size:14px}
+
+/* Goal rows with min toggle */
+.goalrow{display:grid;grid-template-columns:1.35fr 0.95fr 1.25fr 0.85fr auto;gap:8px;align-items:end;background:var(--card);border:1px solid var(--line);padding:11px;border-radius:9px;margin:8px 0}
+.min-wrap{display:flex;gap:6px;align-items:center}
+.min-wrap .switch{margin-bottom:0;flex-shrink:0}
+
+/* Effect rows */
+.effrow{display:grid;grid-template-columns:1.6fr 1fr auto;gap:8px;align-items:end;background:var(--card);border:1px solid var(--line);padding:10px;border-radius:9px;margin:8px 0}
+
+/* Set selector box */
+.set-select-box{display:grid;grid-template-columns:1fr 1fr;gap:12px;background:var(--card);border:1px solid #384660;border-radius:10px;padding:13px;margin:10px 0 14px}
+.set-select-box label{color:var(--accent);font-weight:600;font-size:12.5px}
+
+/* Disc Slots & Cards */
+.slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(355px,1fr));gap:12px}
+.slot{border:1px solid var(--line);border-radius:11px;padding:12px;background:#141923}
+.slothead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.disc{background:var(--card);border:1px solid var(--line);border-radius:9px;margin:8px 0;overflow:hidden}
+.disc-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 11px;background:#1b2230;cursor:pointer;user-select:none}
+.disc-head:hover{background:#21293a}
+.disc-title{display:flex;align-items:center;gap:7px;min-width:0;flex:1}
+.chev{font-size:11px;color:var(--accent);transition:transform .15s;display:inline-block}
+.disc.collapsed .chev{transform:rotate(-90deg)}
+.disc-summary{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.disc-body{padding:11px;border-top:1px solid var(--line)}
+.disc.collapsed .disc-body{display:none}
+.disc-top-grid{display:grid;grid-template-columns:1.15fr 1fr 0.72fr;gap:7px;margin-bottom:10px}
+
+/* Substat 4 rows with roll sync & live actual preview */
+.sub-list{display:flex;flex-direction:column;gap:6px}
+.sub-row{display:grid;grid-template-columns:1.25fr 54px 72px 74px;gap:5px;align-items:center}
+.sub-row input,.sub-row select{padding:6px 7px;font-size:12.5px}
+.roll-num{text-align:center;font-weight:600}
+.actual-val{background:#121822;border:1px solid #2b3547;border-radius:6px;padding:5px 6px;font-size:12px;text-align:right;color:var(--accent);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.actual-val.empty{color:var(--muted);font-weight:400;opacity:.5}
+
+/* Passive rows */
+.passiverow{display:grid;grid-template-columns:1.25fr 0.85fr 0.9fr 1.25fr auto;gap:8px;align-items:end;background:var(--card);border:1px solid var(--line);padding:11px;border-radius:9px;margin:8px 0}
+.disabled-section{opacity:.5;pointer-events:none}
+
+.small{font-size:11.5px;color:var(--muted)}
+.tag{display:inline-block;border:1px solid var(--line);padding:2px 8px;border-radius:20px;color:var(--accent);font-size:11px;font-weight:600}
+.tag.warn{color:var(--accent2);border-color:rgba(245,200,105,.35)}
+.tag.ok{color:var(--ok);border-color:rgba(124,227,156,.35)}
+.note{border-left:3px solid var(--accent2);padding:8px 12px;background:#24221a;border-radius:5px;color:#eadfc4;font-size:12.5px;margin-top:8px}
+.formula-box{background:#111620;border:1px solid #2d384c;border-radius:9px;padding:11px 13px;font-size:12.5px;color:#cfd8e8;margin-top:8px}
+.formula-box code{color:var(--accent2);background:#1b2230;padding:1px 5px;border-radius:4px}
+
+#results{overflow:auto}
+.result{border:1px solid var(--line);border-radius:11px;padding:14px;margin:10px 0;background:var(--card)}
+.statline{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0}
+.statline span{color:var(--muted);font-size:13px}
+.statline b{color:var(--txt)}
+table{width:100%;border-collapse:collapse;margin-top:8px}
+td,th{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);font-size:12.5px}
+th{color:var(--muted);font-weight:600}
+details summary{cursor:pointer;color:var(--accent);font-size:12.5px;margin-top:8px;user-select:none}
+
+@media(max-width:760px){
+  .wengine-grid,.set-select-box{grid-template-columns:1fr}
+  .goalrow{grid-template-columns:1fr 1fr}
+  .goalrow>:first-child{grid-column:span 2}
+  .passiverow{grid-template-columns:1fr 1fr}
+  .passiverow>:first-child{grid-column:span 2}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="head-flex">
+    <div>
+      <h1>ZZZ 디스크 목표치 계산기 <span class="tag">BETA 0.7</span></h1>
+      <p>캐릭터 기본 스탯, W엔진 기본/고급 스탯, 4+2 세트 지정, 최소 목표 스탯 조건 및 패시브 전환을 반영하여 최적 조합을 탐색합니다.</p>
+    </div>
+    <div class="btn-group">
+      <button class="export-json-trigger">디스크 후보 JSON 저장</button>
+      <button class="import-json-trigger">디스크 후보 JSON 불러오기</button>
+      <input type="file" id="importJsonInput" accept=".json,application/json" style="display:none">
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- 1. 캐릭터 기본 스탯 -->
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>1. 캐릭터 기본 스탯</h2>
+        <p>계산에 사용할 스탯만 활성화한 뒤 디스크/W엔진 장착 전 캐릭터 순수 기본 스탯을 입력하세요. 비활성화된 스탯은 목표 스탯과 부옵션 선택지에서 제외됩니다.</p>
+      </div>
+      <div class="btn-group">
+        <button class="sm" id="enableAllBase">전체 활성화</button>
+        <button class="sm" id="disableAllBase">전체 비활성화</button>
+      </div>
+    </div>
+    <div class="grid" id="baseStats"></div>
+  </section>
+
+  <!-- 1.5 W엔진 효과 입력 -->
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>1.5. W엔진 스탯 입력</h2>
+        <p>W엔진의 <b>기본 스탯(기초 공격력 등)</b>은 캐릭터 기본 스탯에 먼저 합산된 뒤 모든 % 보너스가 곱해지며, <b>고급 속성</b>은 일반 추가 %/정수 보너스로 합산됩니다.</p>
+      </div>
+    </div>
+    <div class="wengine-grid">
+      <div class="sub-box">
+        <div class="panel-head" style="margin-bottom:6px">
+          <div>
+            <h3>① W엔진 기본 스탯 (기초 스탯 합산용)</h3>
+            <p class="small">예: 기초 공격력 713 → 캐릭터 기본 공격력에 더해져 % 보너스 기준값이 됩니다.</p>
+          </div>
+          <button class="sm" id="addWengineBase">+ 기본 스탯 추가</button>
+        </div>
+        <div id="wengineBaseList"></div>
+      </div>
+      <div class="sub-box">
+        <div class="panel-head" style="margin-bottom:6px">
+          <div>
+            <h3>② W엔진 고급 속성 (추가 스탯 보너스)</h3>
+            <p class="small">예: 치명타 확률 24%, 공격력% 30%, 속성 피해% 등 부가 스탯을 입력하세요.</p>
+          </div>
+          <button class="sm" id="addWengineAdv">+ 고급 속성 추가</button>
+        </div>
+        <div id="wengineAdvList"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. 목표 스탯 및 우선순위 -->
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>2. 목표 스탯 및 우선순위</h2>
+        <p>1번에서 <b>활성화된 기본 스탯</b>만 선택할 수 있습니다. <b>최소 수치</b>를 켜면 해당 수치 미만인 조합은 탈락하며, 목표 수치를 너무 크게 초과하지 않도록 균형 점수를 산출합니다.</p>
+      </div>
+      <button id="addGoal">+ 목표 스탯 추가</button>
+    </div>
+    <div id="goals"></div>
+  </section>
+
+  <!-- 3. 디스크 후보 등록 -->
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>3. 디스크 후보 등록</h2>
+        <p>먼저 최종 장착할 <b>4세트</b>와 <b>2세트</b>를 지정한 뒤, 각 슬롯에 보유한 디스크 후보를 등록하세요. 디스크 카드의 세트 선택 목록에는 위에서 지정한 목표 세트만 표시됩니다.</p>
+      </div>
+      <div class="btn-group">
+        <button class="sm export-json-trigger">JSON 저장</button>
+        <button class="sm import-json-trigger">JSON 불러오기</button>
+        <button class="sm" id="collapseAllDiscs">전체 접기</button>
+        <button class="sm" id="expandAllDiscs">전체 펼치기</button>
+      </div>
+    </div>
+
+    <div class="set-select-box">
+      <div>
+        <label for="targetSet4">목표 4세트 지정 (6개 슬롯 중 4개 일치 필수)</label>
+        <select id="targetSet4"></select>
+      </div>
+      <div>
+        <label for="targetSet2">목표 2세트 지정 (6개 슬롯 중 2개 일치 필수, 4세트와 다른 세트)</label>
+        <select id="targetSet2"></select>
+      </div>
+    </div>
+
+    <div class="note">
+      <b>주옵션 고정 S급 수치 및 부옵션 배수 계산 안내:</b> 주옵션 선택 시 풀강 고정 수치가 자동 입력됩니다. 부옵션은 강화 횟수(<code>0~5</code>) 입력 또는 드롭다운(<code>+0~+5</code>) 선택 시 <b>기본 수치 × (강화 횟수 + 1)</b>로 자동 환산되어 우측 배지에 표시됩니다.
+    </div>
+    <div class="slots" id="slots" style="margin-top:12px"></div>
+  </section>
+
+  <!-- 3.5 디스크 효과 입력 -->
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>3.5. 디스크 세트 효과 입력</h2>
+        <p>지정한 4세트·2세트 효과로 얻는 스탯 증가분(예: 치명타 확률% 8%, 공격력% 10%, 속성 피해% 10% 등)을 입력하세요.</p>
+      </div>
+      <button id="addDiscEffect">+ 디스크 효과 추가</button>
+    </div>
+    <div id="discEffects"></div>
+  </section>
+
+  <!-- 4. 캐릭터 패시브 추가 스탯 -->
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>4. 캐릭터 패시브 추가 스탯</h2>
+        <p>패시브 변환 식을 추가/삭제할 수 있습니다. (예: <b>치명타 피해% × 0.35 → 치명타 확률%</b> 선택 시 치명타 피해 1%당 치명타 확률 0.35%가 최종 스탯에 반영됩니다.)</p>
+      </div>
+      <div class="btn-group">
+        <label class="switch" style="margin-right:6px">
+          <input type="checkbox" id="passiveEnabled" checked>
+          <span class="slider"></span>
+          <span id="passiveStateLabel">기능 활성화</span>
+        </label>
+        <button id="addPassive">+ 패시브 규칙 추가</button>
+      </div>
+    </div>
+    <div id="passivesWrap">
+      <div id="passives"></div>
+    </div>
+  </section>
+
+  <!-- 5. 추천 조합 계산 -->
+  <section class="panel">
+    <div class="panel-head" style="align-items:end">
+      <div>
+        <h2>5. 추천 조합 계산 및 산출 공식</h2>
+        <p>지정된 4세트+2세트 조건과 최소 목표 스탯 조건을 모두 통과한 조합 중 목표치에 가장 이상적으로 근접한 순위를 계산합니다.</p>
+      </div>
+      <div class="btn-group">
+        <div style="width:150px">
+          <label>추천 결과 개수</label>
+          <select id="topN"><option>5</option><option selected>10</option><option>20</option><option>50</option></select>
+        </div>
+        <button class="primary" id="calculate">최적 조합 계산</button>
+      </div>
+    </div>
+
+    <div class="formula-box">
+      <b>상세 최종 스탯 계산 방식:</b><br>
+      1) <b>HP · 공격력 · 방어력:</b> <code>최종 기본 스탯 = 캐릭터 기본 스탯 + W엔진 기본 스탯</code> → <code>최종 스탯 = 최종 기본 스탯 + (최종 기본 스탯 × 모든 % 보너스 합계) + 모든 정수 스탯 합계</code><br>
+      2) <b>에너지 자동 회복:</b> <code>최종 에너지 자동 회복 = (캐릭터 기본 + W엔진 기본) × (1 + 에너지 자동 회복% 합계 / 100) + 에너지 자동 회복 정수 합계</code><br>
+      3) <b>치명타 확률% · 치명타 피해% 및 기타 스탯:</b> <code>최종 스탯 = 캐릭터 기본 + W엔진 기본 + W엔진 고급 속성 + 디스크 주/부옵션 + 디스크 세트 효과</code> (모든 수치가 그대로 합산)<br>
+      4) <b>패시브 전환 보너스:</b> 위 1~3단계가 모두 계산된 스탯을 기준으로 4번 패시브 규칙(<code>기준 스탯 [연산] 계수 → 대상 스탯</code>)을 순차 반영하여 최종 스탯을 완성합니다.
+    </div>
+
+    <div id="status" class="small" style="margin-top:12px;font-size:13px"></div>
+    <div id="results"></div>
+  </section>
+</main>
+
+<script>
+// 1. 전체 디스크 세트 DB
+const DISC_SETS_DB = [
+  '딱따구리 일렉트로',
+  '복어 일렉트로',
+  '썬더 메탈',
+  '쇼크스타 디스코',
+  '자유 블루스',
+  '카오스 재즈',
+  '불지옥 메탈',
+  '극지 메탈',
+  '송곳니 메탈',
+  '호르몬 펑크',
+  '스윙 재즈',
+  '소울 록',
+  '원시 펑크',
+  '고요 속의 별',
+  '검의 노래',
+  '파에톤의 노래',
+  '그림자처럼 함께',
+  '운규 이야기',
+  '산의 왕',
+  '여명의 꽃',
+  '달빛 기사의 칭송',
+  '하얀 물의 발라드',
+  '빛을 쫓는 여우의 그림자',
+  '흐르는 구름의 선율'
+];
+
+// 2. 캐릭터 기본 스탯 정의 (HP%, 공격력%, 방어력% 제외 / 에너지 자동 회복은 실수형 / 속성 피해 통합)
+const BASE_STATS = [
+  { key: 'hp', name: 'HP', step: '1', defaultVal: 7500 },
+  { key: 'atk', name: '공격력', step: '1', defaultVal: 850 },
+  { key: 'def', name: '방어력', step: '1', defaultVal: 600 },
+  { key: 'critRate', name: '치명타 확률%', step: '0.1', defaultVal: 5 },
+  { key: 'critDmg', name: '치명타 피해%', step: '0.1', defaultVal: 50 },
+  { key: 'pen', name: '관통 수치', step: '1', defaultVal: 0 },
+  { key: 'penRatio', name: '관통률%', step: '0.1', defaultVal: 0 },
+  { key: 'ap', name: '이상 마스터리', step: '1', defaultVal: 90 },
+  { key: 'am', name: '이상 장악력', step: '1', defaultVal: 90 },
+  { key: 'impact', name: '충격력', step: '1', defaultVal: 86 },
+  { key: 'energy', name: '에너지 자동 회복', step: '0.01', defaultVal: 1.2 },
+  { key: 'energyEff', name: '에너지 획득 효율%', step: '0.1', defaultVal: 100 },
+  { key: 'elemDmg', name: '속성 피해%', step: '0.1', defaultVal: 0 }
+];
+
+// 3. 확장 스탯 정의 (기본 스탯 + 보너스 전용 % 스탯)
+const ALL_BONUS_STATS = [
+  { key: 'hp', name: 'HP', isPct: false },
+  { key: 'hpPct', name: 'HP%', isPct: true },
+  { key: 'atk', name: '공격력', isPct: false },
+  { key: 'atkPct', name: '공격력%', isPct: true },
+  { key: 'def', name: '방어력', isPct: false },
+  { key: 'defPct', name: '방어력%', isPct: true },
+  { key: 'critRate', name: '치명타 확률%', isPct: true },
+  { key: 'critDmg', name: '치명타 피해%', isPct: true },
+  { key: 'pen', name: '관통 수치', isPct: false },
+  { key: 'penRatio', name: '관통률%', isPct: true },
+  { key: 'ap', name: '이상 마스터리', isPct: false },
+  { key: 'am', name: '이상 장악력', isPct: false },
+  { key: 'impact', name: '충격력', isPct: false },
+  { key: 'energy', name: '에너지 자동 회복', isPct: false },
+  { key: 'energyPct', name: '에너지 자동 회복%', isPct: true },
+  { key: 'energyEff', name: '에너지 획득 효율%', isPct: true },
+  { key: 'elemDmg', name: '속성 피해%', isPct: true }
+];
+
+const STAT_META = Object.fromEntries(ALL_BONUS_STATS.map(s => [s.key, s]));
+const BASE_META = Object.fromEntries(BASE_STATS.map(s => [s.key, s]));
+
+// 4. 슬롯별 고정 S급 주옵션 수치 DB
+const MAIN_OPTIONS_BY_SLOT = {
+  1: [{ key: 'hp', name: 'HP', val: 2200 }],
+  2: [{ key: 'atk', name: '공격력', val: 316 }],
+  3: [{ key: 'def', name: '방어력', val: 184 }],
+  4: [
+    { key: 'critRate', name: '치명타 확률%', val: 24 },
+    { key: 'critDmg', name: '치명타 피해%', val: 48 },
+    { key: 'ap', name: '이상 마스터리', val: 92 },
+    { key: 'hpPct', name: 'HP%', val: 30 },
+    { key: 'atkPct', name: '공격력%', val: 30 },
+    { key: 'defPct', name: '방어력%', val: 48 }
+  ],
+  5: [
+    { key: 'elemDmg', name: '속성 피해%', val: 30 },
+    { key: 'penRatio', name: '관통률%', val: 24 },
+    { key: 'hpPct', name: 'HP%', val: 30 },
+    { key: 'atkPct', name: '공격력%', val: 30 },
+    { key: 'defPct', name: '방어력%', val: 48 }
+  ],
+  6: [
+    { key: 'am', name: '이상 장악력', val: 30 },
+    { key: 'impact', name: '충격력', val: 18 },
+    { key: 'energyPct', name: '에너지 자동 회복%', val: 60 },
+    { key: 'hpPct', name: 'HP%', val: 30 },
+    { key: 'atkPct', name: '공격력%', val: 30 },
+    { key: 'defPct', name: '방어력%', val: 48 }
+  ]
+};
+
+// 5. 부옵션 고정 기본 수치 DB (1회당 수치 -> 최종 = baseUnit * (rolls + 1))
+const SUBSTAT_DB = [
+  { key: 'hp', name: 'HP', unit: 112, baseRel: 'hp', isPct: false },
+  { key: 'hpPct', name: 'HP%', unit: 3, baseRel: 'hp', isPct: true },
+  { key: 'atk', name: '공격력', unit: 19, baseRel: 'atk', isPct: false },
+  { key: 'atkPct', name: '공격력%', unit: 3, baseRel: 'atk', isPct: true },
+  { key: 'def', name: '방어력', unit: 15, baseRel: 'def', isPct: false },
+  { key: 'defPct', name: '방어력%', unit: 4.8, baseRel: 'def', isPct: true },
+  { key: 'critRate', name: '치명타 확률%', unit: 2.4, baseRel: 'critRate', isPct: true },
+  { key: 'critDmg', name: '치명타 피해%', unit: 4.8, baseRel: 'critDmg', isPct: true },
+  { key: 'pen', name: '관통 수치', unit: 9, baseRel: 'pen', isPct: false },
+  { key: 'ap', name: '이상 마스터리', unit: 9, baseRel: 'ap', isPct: false }
+];
+const SUBSTAT_META = Object.fromEntries(SUBSTAT_DB.map(s => [s.key, s]));
+
+// 애플리케이션 상태
+const state = {
+  baseActive: Object.fromEntries(BASE_STATS.map(s => [s.key, ['hp', 'atk', 'def', 'critRate', 'critDmg'].includes(s.key)])),
+  baseValues: Object.fromEntries(BASE_STATS.map(s => [s.key, s.defaultVal])),
+  wengineBase: [{ stat: 'atk', val: 713 }],
+  wengineAdv: [{ stat: 'critRate', val: 24 }],
+  goals: [
+    { stat: 'critRate', target: 80, useMin: true, minVal: 75, priority: 5 },
+    { stat: 'critDmg', target: 160, useMin: false, minVal: 140, priority: 4 }
+  ],
+  targetSet4: DISC_SETS_DB[0],
+  targetSet2: DISC_SETS_DB[14],
+  discs: Array.from({ length: 6 }, () => []),
+  discEffects: [
+    { stat: 'critRate', val: 8 },
+    { stat: 'critDmg', val: 16 }
+  ],
+  passiveEnabled: true,
+  passives: [
+    { srcStat: 'critDmg', op: '*', factor: 0.35, dstStat: 'critRate' }
+  ]
+};
+
+const fmtNum = (n) => Number(n || 0);
+const clampRoll = (v) => Math.max(0, Math.min(5, Math.round(Number(v) || 0)));
+
+function getDesignatedSets() {
+  const list = [state.targetSet4, state.targetSet2].filter(Boolean);
+  return [...new Set(list)];
+}
+
+function formatStatDisplay(key, val) {
+  const meta = STAT_META[key];
+  if (!meta) return String(val);
+  if (key === 'energy') return Number(val).toFixed(2);
+  if (meta.isPct) return `${Number(val.toFixed(2))}%`;
+  return String(Math.round(val * 100) / 100);
+}
+
+function getMainOptionObj(slotNum, mainKey) {
+  const list = MAIN_OPTIONS_BY_SLOT[slotNum] || [];
+  return list.find(m => m.key === mainKey) || list[0];
+}
+
+function calcSubstatValue(subKey, rolls) {
+  if (!subKey || subKey === 'none' || !SUBSTAT_META[subKey]) return 0;
+  const r = clampRoll(rolls);
+  return Math.round(SUBSTAT_META[subKey].unit * (r + 1) * 1000) / 1000;
+}
+
+function getActiveBaseStats() {
+  return BASE_STATS.filter(s => state.baseActive[s.key]);
+}
+
+function getAllowedSubstats() {
+  return SUBSTAT_DB.filter(s => state.baseActive[s.baseRel]);
+}
+
+// 1. 기본 스탯 렌더링
+function renderBaseStats() {
+  const root = document.getElementById('baseStats');
+  root.innerHTML = BASE_STATS.map(s => {
+    const active = !!state.baseActive[s.key];
+    return `
+      <div class="stat-card ${active ? '' : 'inactive'}">
+        <div class="stat-card-top">
+          <span class="stat-name">${s.name}</span>
+          <label class="switch" title="스탯 활성화/비활성화">
+            <input type="checkbox" data-base-toggle="${s.key}" ${active ? 'checked' : ''}>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <input type="number" step="${s.step}" data-base-val="${s.key}" value="${state.baseValues[s.key]}" ${active ? '' : 'disabled'}>
+      </div>
+    `;
+  }).join('');
+
+  root.querySelectorAll('[data-base-toggle]').forEach(el => {
+    el.onchange = () => {
+      state.baseActive[el.dataset.baseToggle] = el.checked;
+      renderBaseStats();
+      renderGoals();
+      renderSlots();
+    };
+  });
+  root.querySelectorAll('[data-base-val]').forEach(el => {
+    el.oninput = () => {
+      state.baseValues[el.dataset.baseVal] = fmtNum(el.value);
+    };
+  });
+}
+
+// 1.5 W엔진 렌더링
+function renderWengine() {
+  const baseRoot = document.getElementById('wengineBaseList');
+  baseRoot.innerHTML = state.wengineBase.map((item, idx) => `
+    <div class="effrow">
+      <div>
+        <label>기본 스탯 항목</label>
+        <select data-wb-idx="${idx}" data-wb-f="stat">
+          ${BASE_STATS.map(s => `<option value="${s.key}" ${item.stat === s.key ? 'selected' : ''}>${s.name}</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label>수치 (기초 스탯 합산)</label>
+        <input type="number" step="any" data-wb-idx="${idx}" data-wb-f="val" value="${item.val}">
+      </div>
+      <button class="danger sm" data-wb-del="${idx}">삭제</button>
+    </div>
+  `).join('') || '<p class="small">추가된 W엔진 기본 스탯이 없습니다.</p>';
+
+  baseRoot.querySelectorAll('[data-wb-idx]').forEach(el => {
+    el.onchange = el.oninput = () => {
+      const i = +el.dataset.wbIdx;
+      const f = el.dataset.wbF;
+      state.wengineBase[i][f] = f === 'val' ? fmtNum(el.value) : el.value;
+    };
+  });
+  baseRoot.querySelectorAll('[data-wb-del]').forEach(btn => {
+    btn.onclick = () => {
+      state.wengineBase.splice(+btn.dataset.wbDel, 1);
+      renderWengine();
+    };
+  });
+
+  const advRoot = document.getElementById('wengineAdvList');
+  advRoot.innerHTML = state.wengineAdv.map((item, idx) => `
+    <div class="effrow">
+      <div>
+        <label>고급 속성 항목</label>
+        <select data-wa-idx="${idx}" data-wa-f="stat">
+          ${ALL_BONUS_STATS.map(s => `<option value="${s.key}" ${item.stat === s.key ? 'selected' : ''}>${s.name}</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label>수치 (%는 숫자만 입력)</label>
+        <input type="number" step="any" data-wa-idx="${idx}" data-wa-f="val" value="${item.val}">
+      </div>
+      <button class="danger sm" data-wa-del="${idx}">삭제</button>
+    </div>
+  `).join('') || '<p class="small">추가된 W엔진 고급 속성이 없습니다.</p>';
+
+  advRoot.querySelectorAll('[data-wa-idx]').forEach(el => {
+    el.onchange = el.oninput = () => {
+      const i = +el.dataset.waIdx;
+      const f = el.dataset.waF;
+      state.wengineAdv[i][f] = f === 'val' ? fmtNum(el.value) : el.value;
+    };
+  });
+  advRoot.querySelectorAll('[data-wa-del]').forEach(btn => {
+    btn.onclick = () => {
+      state.wengineAdv.splice(+btn.dataset.waDel, 1);
+      renderWengine();
+    };
+  });
+}
+
+// 2. 목표 스탯 렌더링
+function renderGoals() {
+  const activeStats = getActiveBaseStats();
+  const root = document.getElementById('goals');
+
+  if (!activeStats.length) {
+    root.innerHTML = '<p class="small" style="color:var(--bad)">1번에서 최소 1개 이상의 기본 스탯을 활성화해야 목표 스탯을 설정할 수 있습니다.</p>';
+    return;
+  }
+
+  state.goals.forEach(g => {
+    if (!state.baseActive[g.stat]) {
+      g.stat = activeStats[0].key;
+    }
+  });
+
+  root.innerHTML = state.goals.map((g, i) => `
+    <div class="goalrow">
+      <div>
+        <label>목표 스탯 (활성 스탯만 표시)</label>
+        <select data-g="${i}" data-f="stat">
+          ${activeStats.map(s => `<option value="${s.key}" ${g.stat === s.key ? 'selected' : ''}>${s.name}</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label>목표 수치</label>
+        <input type="number" step="any" data-g="${i}" data-f="target" value="${g.target}">
+      </div>
+      <div>
+        <label>최소 수치 (ON 시 이상 필수)</label>
+        <div class="min-wrap">
+          <label class="switch" title="최소 수치 제한 ON/OFF">
+            <input type="checkbox" data-g="${i}" data-f="useMin" ${g.useMin ? 'checked' : ''}>
+            <span class="slider"></span>
+          </label>
+          <input type="number" step="any" data-g="${i}" data-f="minVal" value="${g.minVal}" ${g.useMin ? '' : 'disabled'} placeholder="최소값">
+        </div>
+      </div>
+      <div>
+        <label>우선순위 (1~5)</label>
+        <select data-g="${i}" data-f="priority">
+          ${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${g.priority === n ? 'selected' : ''}>${n}</option>`).join('')}
+        </select>
+      </div>
+      <button class="danger" data-remove-goal="${i}">삭제</button>
+    </div>
+  `).join('') || '<p class="small">목표 스탯을 하나 이상 추가하세요.</p>';
+
+  root.querySelectorAll('[data-g]').forEach(el => {
+    el.onchange = el.oninput = () => {
+      const i = +el.dataset.g;
+      const f = el.dataset.f;
+      if (f === 'useMin') {
+        state.goals[i].useMin = el.checked;
+        renderGoals();
+      } else if (f === 'target' || f === 'minVal') {
+        state.goals[i][f] = fmtNum(el.value);
+      } else if (f === 'priority') {
+        state.goals[i][f] = +el.value;
+      } else {
+        state.goals[i][f] = el.value;
+      }
+    };
+  });
+
+  root.querySelectorAll('[data-remove-goal]').forEach(btn => {
+    btn.onclick = () => {
+      state.goals.splice(+btn.dataset.removeGoal, 1);
+      renderGoals();
+    };
+  });
+}
+
+// 세트 선택 드롭다운 렌더링
+function renderSetSelectors() {
+  const s4 = document.getElementById('targetSet4');
+  const s2 = document.getElementById('targetSet2');
+  if (!DISC_SETS_DB.includes(state.targetSet4)) state.targetSet4 = DISC_SETS_DB[0];
+  if (!DISC_SETS_DB.includes(state.targetSet2) || state.targetSet2 === state.targetSet4) {
+    state.targetSet2 = DISC_SETS_DB.find(x => x !== state.targetSet4) || DISC_SETS_DB[1];
+  }
+  s4.innerHTML = DISC_SETS_DB.map(name => `<option value="${name}" ${state.targetSet4 === name ? 'selected' : ''}>${name}</option>`).join('');
+  s2.innerHTML = DISC_SETS_DB.map(name => `<option value="${name}" ${state.targetSet2 === name ? 'selected' : ''}>${name}</option>`).join('');
+
+  s4.onchange = () => {
+    state.targetSet4 = s4.value;
+    if (state.targetSet2 === state.targetSet4) {
+      state.targetSet2 = DISC_SETS_DB.find(x => x !== state.targetSet4);
+      renderSetSelectors();
+    }
+    renderSlots();
+  };
+  s2.onchange = () => {
+    state.targetSet2 = s2.value;
+    renderSlots();
+  };
+}
+
+function buildDiscSummaryText(slotNum, d) {
+  const mainObj = getMainOptionObj(slotNum, d.main);
+  const subs = (d.subs || [])
+    .filter(s => s.stat && s.stat !== 'none' && SUBSTAT_META[s.stat])
+    .map(s => `${SUBSTAT_META[s.stat].name}+${clampRoll(s.rolls)}`);
+  return `${d.set} · ${mainObj.name}(${formatStatDisplay(mainObj.key, mainObj.val)})` + (subs.length ? ` | ${subs.join(', ')}` : '');
+}
+
+// 3. 디스크 후보 렌더링
+function renderSlots() {
+  const allowedSubs = getAllowedSubstats();
+  const designatedSets = getDesignatedSets();
+  const root = document.getElementById('slots');
+
+  root.innerHTML = state.discs.map((arr, idx) => {
+    const slotNum = idx + 1;
+    const mainOpts = MAIN_OPTIONS_BY_SLOT[slotNum];
+    return `
+      <div class="slot">
+        <div class="slothead">
+          <h3>${slotNum}번 디스크 <span class="tag">${slotNum <= 3 ? '주옵션 고정' : '주옵션 선택'}</span></h3>
+          <button class="sm" data-add-disc="${idx}">+ 후보 추가</button>
+        </div>
+        ${arr.map((d, j) => {
+          if (!designatedSets.includes(d.set)) {
+            d.set = idx < 4 ? state.targetSet4 : state.targetSet2;
+          }
+          const mainObj = getMainOptionObj(slotNum, d.main);
+          d.main = mainObj.key;
+          if (!Array.isArray(d.subs) || d.subs.length !== 4) {
+            d.subs = Array.from({ length: 4 }, () => ({ stat: 'none', rolls: 0 }));
+          }
+          return `
+            <div class="disc ${d.collapsed ? 'collapsed' : ''}" data-card="${idx},${j}">
+              <div class="disc-head" data-toggle-disc="${idx},${j}">
+                <div class="disc-title">
+                  <span class="chev">▼</span>
+                  <b>후보 ${j + 1}</b>
+                  <span class="disc-summary" id="sum_${idx}_${j}">${buildDiscSummaryText(slotNum, d)}</span>
+                </div>
+                <button class="danger sm" data-del-disc="${idx},${j}">삭제</button>
+              </div>
+              <div class="disc-body">
+                <div class="disc-top-grid">
+                  <div>
+                    <label>디스크 세트 (목표 세트만 표시)</label>
+                    <select data-d="${idx},${j}" data-f="set">
+                      ${designatedSets.map(name => `<option value="${name}" ${d.set === name ? 'selected' : ''}>${name}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div>
+                    <label>주옵션</label>
+                    <select data-d="${idx},${j}" data-f="main" ${slotNum <= 3 ? 'disabled' : ''}>
+                      ${mainOpts.map(m => `<option value="${m.key}" ${d.main === m.key ? 'selected' : ''}>${m.name}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div>
+                    <label>주옵션 수치</label>
+                    <input type="text" id="mainval_${idx}_${j}" value="${formatStatDisplay(mainObj.key, mainObj.val)}" readonly>
+                  </div>
+                </div>
+
+                <label style="margin-bottom:5px">부옵션 4개 (스탯 선택 / 강화 횟수 0~5 입력·선택 / 실제 수치)</label>
+                <div class="sub-list">
+                  ${d.subs.map((sub, k) => {
+                    const isNone = !sub.stat || sub.stat === 'none' || !SUBSTAT_META[sub.stat];
+                    const rolls = clampRoll(sub.rolls);
+                    const actual = isNone ? 0 : calcSubstatValue(sub.stat, rolls);
+                    return `
+                      <div class="sub-row">
+                        <select data-sub="${idx},${j},${k}" data-sf="stat">
+                          <option value="none" ${isNone ? 'selected' : ''}>없음</option>
+                          ${allowedSubs.map(as => `<option value="${as.key}" ${sub.stat === as.key ? 'selected' : ''}>${as.name}</option>`).join('')}
+                          ${(!isNone && !allowedSubs.some(as => as.key === sub.stat))
+                            ? `<option value="${sub.stat}" selected>${SUBSTAT_META[sub.stat].name} (비활성)</option>`
+                            : ''}
+                        </select>
+                        <input type="number" class="roll-num" min="0" max="5" step="1"
+                          id="rnum_${idx}_${j}_${k}"
+                          data-sub="${idx},${j},${k}" data-sf="rollsNum"
+                          value="${rolls}" ${isNone ? 'disabled' : ''}>
+                        <select id="rsel_${idx}_${j}_${k}"
+                          data-sub="${idx},${j},${k}" data-sf="rollsSel"
+                          ${isNone ? 'disabled' : ''}>
+                          ${[0, 1, 2, 3, 4, 5].map(r => `<option value="${r}" ${rolls === r ? 'selected' : ''}>+${r}</option>`).join('')}
+                        </select>
+                        <div class="actual-val ${isNone ? 'empty' : ''}" id="act_${idx}_${j}_${k}">
+                          ${isNone ? '-' : formatStatDisplay(sub.stat, actual)}
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('') || '<p class="small">등록된 후보가 없습니다.</p>'}
+      </div>
+    `;
+  }).join('');
+
+  // 이벤트 바인딩
+  root.querySelectorAll('[data-add-disc]').forEach(btn => {
+    btn.onclick = () => {
+      const s = +btn.dataset.addDisc;
+      const defaultSet = s < 4 ? state.targetSet4 : state.targetSet2;
+      state.discs[s].push({
+        set: defaultSet,
+        main: MAIN_OPTIONS_BY_SLOT[s + 1][0].key,
+        collapsed: false,
+        subs: Array.from({ length: 4 }, () => ({ stat: 'none', rolls: 0 }))
+      });
+      renderSlots();
+    };
+  });
+
+  root.querySelectorAll('[data-del-disc]').forEach(btn => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const [s, j] = btn.dataset.delDisc.split(',').map(Number);
+      state.discs[s].splice(j, 1);
+      renderSlots();
+    };
+  });
+
+  root.querySelectorAll('[data-toggle-disc]').forEach(head => {
+    head.onclick = () => {
+      const [s, j] = head.dataset.toggleDisc.split(',').map(Number);
+      state.discs[s][j].collapsed = !state.discs[s][j].collapsed;
+      const card = root.querySelector(`[data-card="${s},${j}"]`);
+      if (card) card.classList.toggle('collapsed', state.discs[s][j].collapsed);
+    };
+  });
+
+  root.querySelectorAll('[data-d]').forEach(el => {
+    el.onchange = () => {
+      const [s, j] = el.dataset.d.split(',').map(Number);
+      const d = state.discs[s][j];
+      d[el.dataset.f] = el.value;
+      if (el.dataset.f === 'main') {
+        const mObj = getMainOptionObj(s + 1, d.main);
+        const mv = document.getElementById(`mainval_${s}_${j}`);
+        if (mv) mv.value = formatStatDisplay(mObj.key, mObj.val);
+      }
+      const sumEl = document.getElementById(`sum_${s}_${j}`);
+      if (sumEl) sumEl.textContent = buildDiscSummaryText(s + 1, d);
+    };
+  });
+
+  root.querySelectorAll('[data-sub]').forEach(el => {
+    const handler = () => {
+      const [s, j, k] = el.dataset.sub.split(',').map(Number);
+      const sf = el.dataset.sf;
+      const d = state.discs[s][j];
+      const sub = d.subs[k];
+
+      if (sf === 'stat') {
+        sub.stat = el.value;
+        renderSlots();
+        return;
+      }
+
+      const r = clampRoll(el.value);
+      sub.rolls = r;
+      const rNum = document.getElementById(`rnum_${s}_${j}_${k}`);
+      const rSel = document.getElementById(`rsel_${s}_${j}_${k}`);
+      const actEl = document.getElementById(`act_${s}_${j}_${k}`);
+      if (rNum && document.activeElement !== rNum) rNum.value = r;
+      if (rSel) rSel.value = String(r);
+      if (actEl) {
+        const isNone = !sub.stat || sub.stat === 'none' || !SUBSTAT_META[sub.stat];
+        actEl.textContent = isNone ? '-' : formatStatDisplay(sub.stat, calcSubstatValue(sub.stat, r));
+      }
+      const sumEl = document.getElementById(`sum_${s}_${j}`);
+      if (sumEl) sumEl.textContent = buildDiscSummaryText(s + 1, d);
+    };
+    el.onchange = handler;
+    if (el.dataset.sf === 'rollsNum') el.oninput = handler;
+  });
+}
+
+// 3.5 디스크 세트 효과 렌더링
+function renderDiscEffects() {
+  const root = document.getElementById('discEffects');
+  root.innerHTML = state.discEffects.map((item, idx) => `
+    <div class="effrow">
+      <div>
+        <label>세트 효과 스탯 항목</label>
+        <select data-de-idx="${idx}" data-de-f="stat">
+          ${ALL_BONUS_STATS.map(s => `<option value="${s.key}" ${item.stat === s.key ? 'selected' : ''}>${s.name}</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label>수치 (%는 숫자만 입력)</label>
+        <input type="number" step="any" data-de-idx="${idx}" data-de-f="val" value="${item.val}">
+      </div>
+      <button class="danger sm" data-de-del="${idx}">삭제</button>
+    </div>
+  `).join('') || '<p class="small">추가된 디스크 세트 효과가 없습니다.</p>';
+
+  root.querySelectorAll('[data-de-idx]').forEach(el => {
+    el.onchange = el.oninput = () => {
+      const i = +el.dataset.deIdx;
+      const f = el.dataset.deF;
+      state.discEffects[i][f] = f === 'val' ? fmtNum(el.value) : el.value;
+    };
+  });
+  root.querySelectorAll('[data-de-del]').forEach(btn => {
+    btn.onclick = () => {
+      state.discEffects.splice(+btn.dataset.deDel, 1);
+      renderDiscEffects();
+    };
+  });
+}
+
+// 4. 캐릭터 패시브 렌더링
+function renderPassives() {
+  const wrap = document.getElementById('passivesWrap');
+  const label = document.getElementById('passiveStateLabel');
+  wrap.classList.toggle('disabled-section', !state.passiveEnabled);
+  label.textContent = state.passiveEnabled ? '기능 활성화' : '기능 비활성화';
+
+  const root = document.getElementById('passives');
+  root.innerHTML = state.passives.map((p, i) => `
+    <div class="passiverow">
+      <div>
+        <label>기준 스탯 (변환 원본)</label>
+        <select data-p="${i}" data-f="srcStat">
+          ${BASE_STATS.map(s => `<option value="${s.key}" ${p.srcStat === s.key ? 'selected' : ''}>${s.name}</option>`).join('')}
+        </select>
+      </div>
+      <div>
+        <label>사칙연산</label>
+        <select data-p="${i}" data-f="op">
+          <option value="*" ${p.op === '*' ? 'selected' : ''}>× (곱하기)</option>
+          <option value="/" ${p.op === '/' ? 'selected' : ''}>÷ (나누기)</option>
+          <option value="+" ${p.op === '+' ? 'selected' : ''}>+ (더하기)</option>
+          <option value="-" ${p.op === '-' ? 'selected' : ''}>- (빼기)</option>
+        </select>
+      </div>
+      <div>
+        <label>계산 수치</label>
+        <input type="number" step="any" data-p="${i}" data-f="factor" value="${p.factor}">
+      </div>
+      <div>
+        <label>변환될 대상 스탯 (+합산)</label>
+        <select data-p="${i}" data-f="dstStat">
+          ${BASE_STATS.map(s => `<option value="${s.key}" ${p.dstStat === s.key ? 'selected' : ''}>${s.name}</option>`).join('')}
+        </select>
+      </div>
+      <button class="danger" data-del-p="${i}">삭제</button>
+    </div>
+  `).join('') || '<p class="small">등록된 패시브 변환 규칙이 없습니다.</p>';
+
+  root.querySelectorAll('[data-p]').forEach(el => {
+    el.onchange = el.oninput = () => {
+      const i = +el.dataset.p;
+      const f = el.dataset.f;
+      state.passives[i][f] = f === 'factor' ? fmtNum(el.value) : el.value;
+    };
+  });
+  root.querySelectorAll('[data-del-p]').forEach(btn => {
+    btn.onclick = () => {
+      state.passives.splice(+btn.dataset.delP, 1);
+      renderPassives();
+    };
+  });
+}
+
+// 상세 최종 스탯 산출 엔진
+function computeDetailedStats(combo) {
+  // 1) 캐릭터 순수 기본 스탯
+  const charBase = Object.fromEntries(BASE_STATS.map(s => [s.key, fmtNum(state.baseValues[s.key])]));
+
+  // 2) W엔진 기본 스탯 합산 -> 최종 기본 스탯
+  const wBaseAdd = Object.fromEntries(BASE_STATS.map(s => [s.key, 0]));
+  state.wengineBase.forEach(item => {
+    if (wBaseAdd[item.stat] !== undefined) wBaseAdd[item.stat] += fmtNum(item.val);
+  });
+  const finalBase = Object.fromEntries(BASE_STATS.map(s => [s.key, charBase[s.key] + wBaseAdd[s.key]]));
+
+  // 3) 추가 보너스(W엔진 고급 속성 + 디스크 주/부옵션 + 디스크 세트 효과) 집계
+  const bonus = Object.fromEntries(ALL_BONUS_STATS.map(s => [s.key, 0]));
+  state.wengineAdv.forEach(item => {
+    if (bonus[item.stat] !== undefined) bonus[item.stat] += fmtNum(item.val);
+  });
+  state.discEffects.forEach(item => {
+    if (bonus[item.stat] !== undefined) bonus[item.stat] += fmtNum(item.val);
+  });
+  combo.forEach((d, idx) => {
+    const mObj = getMainOptionObj(idx + 1, d.main);
+    bonus[mObj.key] += mObj.val;
+    (d.subs || []).forEach(sub => {
+      if (sub.stat && sub.stat !== 'none' && SUBSTAT_META[sub.stat]) {
+        bonus[sub.stat] += calcSubstatValue(sub.stat, sub.rolls);
+      }
+    });
+  });
+
+  // 4) 패시브 적용 전 스탯 계산
+  const prePassive = {};
+  BASE_STATS.forEach(s => {
+    const k = s.key;
+    if (k === 'hp') {
+      prePassive.hp = finalBase.hp + (finalBase.hp * (bonus.hpPct / 100)) + bonus.hp;
+    } else if (k === 'atk') {
+      prePassive.atk = finalBase.atk + (finalBase.atk * (bonus.atkPct / 100)) + bonus.atk;
+    } else if (k === 'def') {
+      prePassive.def = finalBase.def + (finalBase.def * (bonus.defPct / 100)) + bonus.def;
+    } else if (k === 'energy') {
+      prePassive.energy = finalBase.energy * (1 + bonus.energyPct / 100) + bonus.energy;
+    } else {
+      prePassive[k] = finalBase[k] + (bonus[k] || 0);
+    }
+  });
+
+  // 5) 패시브 전환 스탯 적용
+  const passiveDelta = Object.fromEntries(BASE_STATS.map(s => [s.key, 0]));
+  const finalStats = { ...prePassive };
+
+  if (state.passiveEnabled && state.passives.length) {
+    state.passives.forEach(p => {
+      const srcVal = finalStats[p.srcStat] || 0;
+      const factor = fmtNum(p.factor);
+      let delta = 0;
+      if (p.op === '*') delta = srcVal * factor;
+      else if (p.op === '/') delta = factor !== 0 ? srcVal / factor : 0;
+      else if (p.op === '+') delta = srcVal + factor;
+      else if (p.op === '-') delta = srcVal - factor;
+      if (finalStats[p.dstStat] !== undefined) {
+        finalStats[p.dstStat] += delta;
+        passiveDelta[p.dstStat] += delta;
+      }
+    });
+  }
+
+  return { charBase, wBaseAdd, finalBase, bonus, prePassive, passiveDelta, finalStats };
+}
+
+// 최적 조합 탐색
+function calculate() {
+  const status = document.getElementById('status');
+  const out = document.getElementById('results');
+  out.innerHTML = '';
+
+  const activeGoals = state.goals.filter(g => state.baseActive[g.stat]);
+  if (!activeGoals.length) {
+    status.textContent = '활성화된 기본 스탯에 해당하는 목표 스탯을 하나 이상 등록하세요.';
+    return;
+  }
+  if (state.targetSet4 === state.targetSet2) {
+    status.textContent = '목표 4세트와 목표 2세트는 서로 다른 세트로 지정해야 합니다.';
+    return;
+  }
+  if (state.discs.some(a => !a.length)) {
+    status.textContent = '1번부터 6번까지 모든 슬롯에 후보 디스크를 최소 1개씩 등록하세요.';
+    return;
+  }
+
+  const allowedSets = new Set([state.targetSet4, state.targetSet2]);
+  const filteredSlots = state.discs.map(arr => arr.filter(d => allowedSets.has(d.set)));
+  if (filteredSlots.some(a => !a.length)) {
+    status.textContent = `지정한 세트(${state.targetSet4} / ${state.targetSet2})에 해당하는 후보가 없는 슬롯이 있습니다.`;
+    return;
+  }
+
+  const total = filteredSlots.reduce((acc, a) => acc * a.length, 1);
+  status.textContent = `지정 세트(${state.targetSet4} 4세트 + ${state.targetSet2} 2세트) 기준 ${total.toLocaleString()}개 후보 조합을 탐색 중...`;
+
+  const best = [];
+  const limit = +document.getElementById('topN').value;
+  let examined = 0;
+  let validSetCount = 0;
+  let passedMinCount = 0;
+  const combo = Array(6);
+
+  function evaluateCombo() {
+    examined++;
+    let c4 = 0, c2 = 0;
+    for (let i = 0; i < 6; i++) {
+      if (combo[i].set === state.targetSet4) c4++;
+      else if (combo[i].set === state.targetSet2) c2++;
+    }
+    if (c4 !== 4 || c2 !== 2) return;
+    validSetCount++;
+
+    const detail = computeDetailedStats(combo);
+    const vals = detail.finalStats;
+
+    for (const g of activeGoals) {
+      if (g.useMin && vals[g.stat] + 1e-9 < fmtNum(g.minVal)) {
+        return;
+      }
+    }
+    passedMinCount++;
+
+    let score = 0;
+    for (const g of activeGoals) {
+      const target = fmtNum(g.target);
+      const scale = Math.max(Math.abs(target), 1);
+      const diff = vals[g.stat] - target;
+      let penalty = 0;
+      if (diff < 0) {
+        penalty = (Math.abs(diff) / scale) * 1.35;
+      } else {
+        const softCap = scale * 0.10;
+        if (diff <= softCap) {
+          penalty = (diff / scale) * 0.35;
+        } else {
+          penalty = (softCap / scale) * 0.35 + ((diff - softCap) / scale) * 1.15;
+        }
+      }
+      score += penalty * g.priority;
+    }
+
+    const item = { score, detail, combo: combo.map(d => ({ ...d, subs: d.subs.map(s => ({ ...s })) })) };
+    let at = best.findIndex(x => x.score > score);
+    if (at < 0) at = best.length;
+    if (at < limit) {
+      best.splice(at, 0, item);
+      if (best.length > limit) best.pop();
+    }
+  }
+
+  function walk(slot) {
+    if (slot === 6) {
+      evaluateCombo();
+      return;
+    }
+    for (const d of filteredSlots[slot]) {
+      combo[slot] = d;
+      walk(slot + 1);
+    }
+  }
+
+  walk(0);
+
+  status.textContent = `탐색 완료: 총 ${examined.toLocaleString()}개 중 [${state.targetSet4} 4세트 + ${state.targetSet2} 2세트] 일치 ${validSetCount.toLocaleString()}개 · 최소 목표 수치 통과 ${passedMinCount.toLocaleString()}개`;
+
+  if (!best.length) {
+    out.innerHTML = `<div class="note">조건을 모두 만족하는 조합이 없습니다. 지정한 4세트(4개)/2세트(2개) 후보 분포와 <b>최소 수치 ON</b> 기준값을 확인해 주세요.</div>`;
+    return;
+  }
+
+  const activeBaseList = getActiveBaseStats();
+
+  out.innerHTML = best.map((r, i) => {
+    const { charBase, wBaseAdd, finalBase, bonus, passiveDelta, finalStats } = r.detail;
+    return `
+      <div class="result">
+        <div class="panel-head" style="margin-bottom:6px">
+          <div class="btn-group">
+            <b>#${i + 1} 추천 조합</b>
+            <span class="tag ok">${state.targetSet4} (4) + ${state.targetSet2} (2)</span>
+          </div>
+          <span class="tag">목표 편차 점수 ${r.score.toFixed(4)} (낮을수록 최적)</span>
+        </div>
+
+        <div class="statline">
+          ${activeGoals.map(g => {
+            const cur = finalStats[g.stat];
+            const tgt = fmtNum(g.target);
+            const diff = cur - tgt;
+            const sign = diff >= 0 ? `+${Number(diff.toFixed(2))}` : `${Number(diff.toFixed(2))}`;
+            const minBadge = g.useMin ? ` · 최소 ${fmtNum(g.minVal)} 충족` : '';
+            return `<span>${BASE_META[g.stat].name}: <b>${formatStatDisplay(g.stat, cur)}</b> <small>(목표 ${tgt}, ${sign}${minBadge})</small></span>`;
+          }).join('')}
+        </div>
+
+        <table>
+          <thead>
+            <tr><th>슬롯</th><th>세트</th><th>주옵션 (고정)</th><th>부옵션 구성 (강화 및 실제 수치)</th></tr>
+          </thead>
+          <tbody>
+            ${r.combo.map((d, j) => {
+              const mObj = getMainOptionObj(j + 1, d.main);
+              const subTxt = (d.subs || [])
+                .filter(s => s.stat && s.stat !== 'none' && SUBSTAT_META[s.stat])
+                .map(s => `${SUBSTAT_META[s.stat].name} +${clampRoll(s.rolls)} (${formatStatDisplay(s.stat, calcSubstatValue(s.stat, s.rolls))})`)
+                .join(' / ') || '없음';
+              return `<tr>
+                <td>${j + 1}번</td>
+                <td>${d.set}</td>
+                <td>${mObj.name} (${formatStatDisplay(mObj.key, mObj.val)})</td>
+                <td>${subTxt}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+
+        <details>
+          <summary>전체 스탯 단계별 계산 내역 보기 (기본 + W엔진 + 디스크/효과 + 패시브)</summary>
+          <table>
+            <thead>
+              <tr>
+                <th>스탯</th>
+                <th>캐릭터 기본</th>
+                <th>W엔진 기본</th>
+                <th>합산 기본</th>
+                <th>추가 % 보너스</th>
+                <th>추가 정수 합</th>
+                <th>패시브 증감</th>
+                <th>최종 스탯</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${activeBaseList.map(s => {
+                const k = s.key;
+                let pctStr = '-';
+                let flatStr = '-';
+                if (k === 'hp') {
+                  pctStr = `+${Number(bonus.hpPct.toFixed(2))}%`;
+                  flatStr = `+${Number(bonus.hp.toFixed(2))}`;
+                } else if (k === 'atk') {
+                  pctStr = `+${Number(bonus.atkPct.toFixed(2))}%`;
+                  flatStr = `+${Number(bonus.atk.toFixed(2))}`;
+                } else if (k === 'def') {
+                  pctStr = `+${Number(bonus.defPct.toFixed(2))}%`;
+                  flatStr = `+${Number(bonus.def.toFixed(2))}`;
+                } else if (k === 'energy') {
+                  pctStr = `+${Number(bonus.energyPct.toFixed(2))}%`;
+                  flatStr = `+${Number(bonus.energy.toFixed(2))}`;
+                } else {
+                  const bVal = bonus[k] || 0;
+                  if (STAT_META[k].isPct) pctStr = `+${Number(bVal.toFixed(2))}%`;
+                  else flatStr = `+${Number(bVal.toFixed(2))}`;
+                }
+                const pVal = passiveDelta[k] || 0;
+                const pStr = pVal === 0 ? '0' : (pVal > 0 ? `+${Number(pVal.toFixed(2))}` : `${Number(pVal.toFixed(2))}`);
+                return `<tr>
+                  <td><b>${s.name}</b></td>
+                  <td>${charBase[k]}</td>
+                  <td>+${wBaseAdd[k]}</td>
+                  <td>${finalBase[k]}</td>
+                  <td>${pctStr}</td>
+                  <td>${flatStr}</td>
+                  <td>${pStr}</td>
+                  <td><b style="color:var(--accent)">${formatStatDisplay(k, finalStats[k])}</b></td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </details>
+      </div>
+    `;
+  }).join('');
+}
+
+// JSON 저장 (브라우저 기본 다운로드 폴더로 저장)
+function exportDiscsJson() {
+  const payload = {
+    version: 'BETA 0.7',
+    exportedAt: new Date().toISOString(),
+    targetSet4: state.targetSet4,
+    targetSet2: state.targetSet2,
+    discs: state.discs
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const dateStr = new Date().toISOString().slice(0, 10);
+  a.href = url;
+  a.download = `zzz_disc_candidates_${dateStr}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// JSON 불러오기
+function importDiscsJson(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const parsed = JSON.parse(e.target.result);
+      const rawDiscs = Array.isArray(parsed) ? parsed : parsed.discs;
+      if (!Array.isArray(rawDiscs) || rawDiscs.length !== 6) {
+        alert('올바른 디스크 후보 JSON 형식이 아닙니다. (1~6번 슬롯 배열 필요)');
+        return;
+      }
+      if (parsed.targetSet4 && DISC_SETS_DB.includes(parsed.targetSet4)) state.targetSet4 = parsed.targetSet4;
+      if (parsed.targetSet2 && DISC_SETS_DB.includes(parsed.targetSet2)) state.targetSet2 = parsed.targetSet2;
+      renderSetSelectors();
+      const designatedSets = getDesignatedSets();
+
+      state.discs = rawDiscs.map((slotArr, idx) => {
+        if (!Array.isArray(slotArr)) return [];
+        const validMains = MAIN_OPTIONS_BY_SLOT[idx + 1].map(m => m.key);
+        return slotArr.map(d => ({
+          set: designatedSets.includes(d.set) ? d.set : state.targetSet4,
+          main: validMains.includes(d.main) ? d.main : validMains[0],
+          collapsed: !!d.collapsed,
+          subs: Array.from({ length: 4 }, (_, k) => {
+            const s = (d.subs && d.subs[k]) || {};
+            const validStat = (s.stat === 'none' || SUBSTAT_META[s.stat]) ? s.stat : 'none';
+            return { stat: validStat, rolls: clampRoll(s.rolls) };
+          })
+        }));
+      });
+      renderSlots();
+      document.getElementById('status').textContent = `JSON 불러오기 완료: 총 ${state.discs.flat().length}개의 디스크 후보를 복원했습니다.`;
+    } catch (err) {
+      alert('JSON 파일을 읽는 중 오류가 발생했습니다: ' + err.message);
+    }
+  };
+  reader.readAsText(file, 'utf-8');
+}
+
+// 상단 및 각 섹션 버튼 이벤트 바인딩
+document.getElementById('enableAllBase').onclick = () => {
+  BASE_STATS.forEach(s => state.baseActive[s.key] = true);
+  renderBaseStats(); renderGoals(); renderSlots();
+};
+document.getElementById('disableAllBase').onclick = () => {
+  BASE_STATS.forEach(s => state.baseActive[s.key] = false);
+  renderBaseStats(); renderGoals(); renderSlots();
+};
+
+document.getElementById('addWengineBase').onclick = () => {
+  state.wengineBase.push({ stat: 'atk', val: 0 });
+  renderWengine();
+};
+document.getElementById('addWengineAdv').onclick = () => {
+  state.wengineAdv.push({ stat: 'critRate', val: 0 });
+  renderWengine();
+};
+
+document.getElementById('addGoal').onclick = () => {
+  const active = getActiveBaseStats();
+  if (!active.length) return;
+  state.goals.push({ stat: active[0].key, target: 0, useMin: false, minVal: 0, priority: 5 });
+  renderGoals();
+};
+
+document.getElementById('collapseAllDiscs').onclick = () => {
+  state.discs.forEach(arr => arr.forEach(d => d.collapsed = true));
+  renderSlots();
+};
+document.getElementById('expandAllDiscs').onclick = () => {
+  state.discs.forEach(arr => arr.forEach(d => d.collapsed = false));
+  renderSlots();
+};
+
+document.getElementById('addDiscEffect').onclick = () => {
+  state.discEffects.push({ stat: 'atkPct', val: 0 });
+  renderDiscEffects();
+};
+
+document.getElementById('passiveEnabled').onchange = (e) => {
+  state.passiveEnabled = e.target.checked;
+  renderPassives();
+};
+document.getElementById('addPassive').onclick = () => {
+  state.passives.push({ srcStat: 'critDmg', op: '*', factor: 0.35, dstStat: 'critRate' });
+  renderPassives();
+};
+
+document.querySelectorAll('.export-json-trigger').forEach(btn => {
+  btn.onclick = exportDiscsJson;
+});
+document.querySelectorAll('.import-json-trigger').forEach(btn => {
+  btn.onclick = () => document.getElementById('importJsonInput').click();
+});
+document.getElementById('importJsonInput').onchange = (e) => {
+  importDiscsJson(e.target.files[0]);
+  e.target.value = '';
+};
+
+document.getElementById('calculate').onclick = calculate;
+
+// 초기 렌더링
+renderBaseStats();
+renderWengine();
+renderGoals();
+renderSetSelectors();
+renderSlots();
+renderDiscEffects();
+renderPassives();
+</script>
+</body>
+</html>
